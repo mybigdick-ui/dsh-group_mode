@@ -1,0 +1,50 @@
+# dsh-group-mode bundle patch: mounts the group-mode plugin into the host
+# composition of a dsh profile. The plugin registers its `group_*` tools into
+# the shared `tools` registry and one collaboration policy section into the
+# global system prompt, so a session led by the configured primary model can
+# drive multi-model group collaboration through natural language.
+#
+# Install: `dsh plugin --profile <name> add <this package>` (npm or a local
+# path). The `dsh plugin` command pnpm-installs the package into the profile
+# and reconciles it into the profile's `dsh.profile.bundles` layer list.
+#
+# Unlike dsh-agent-teams, `primary` and every entry of `secondaries` MUST be
+# explicit, distinct models. There is NO snapshot-the-primary fallback: a
+# missing model fails loud at load (fail-fast). This is the core difference
+# between "multi-model collaboration" and "same-model avatars".
+- insert:
+    - id: group-mode
+      # Node-resolvable package name — must stay in sync with package.json
+      # `name`. Quoted because `@` is a reserved indicator in YAML and cannot
+      # open a plain scalar (kept quoted for parity even though our name has no
+      # scope).
+      name: 'dsh-group-mode'
+      config:
+        # Group state lives under `<session workspace>/<stateDir>/<groupId>/`
+        # (group.json + inbox/*.jsonl mailboxes + transcript.jsonl).
+        stateDir: .group-mode
+        # Provider used to spawn secondary subagents ('spawn' or 'fork').
+        groupProvider: spawn
+        # ── Model lineup (REQUIRED, explicit, distinct) ──────────────────────
+        # `primary`: the single orchestrator + user-facing model.
+        # `secondaries`: 0-2 distinct models. Omit for standard-mode degrade.
+        # Replace the placeholder provider/model with YOUR real models.
+        primary:
+          provider: deepseek
+          model: deepseek-chat
+          capability: '通用编排与快答'
+        secondaries:
+          # Secondary A: a strong reasoning model (distinct from primary).
+          - provider: deepseek
+            model: deepseek-reasoner
+            capability: '深度推理与规划'
+          # Secondary B (optional, max 2): a code-specialist model.
+          # - provider: openai
+          #   model: gpt-4o
+          #   capability: '代码实现'
+        # ── Behaviour tuning ──────────────────────────────────────────────────
+        discussionBudget: 8
+        maxDepth: 3                           # Max subagent delegation depth per secondary (0–10)
+        conflictPolicy: primary-decides
+        surfaceWorkerActivity: true
+        channelContextWindow: 20
